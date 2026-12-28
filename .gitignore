@@ -1,0 +1,28 @@
+# Local media & generated outputs
+input/*.mp4
+input/*.mov
+input/*.webm
+input/*.avi
+output/*
+!input/.gitkeep
+!output/.gitkeep
+!docs/.gitkeep
+
+# Python environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
