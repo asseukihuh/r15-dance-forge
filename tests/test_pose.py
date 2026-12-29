@@ -6,8 +6,17 @@ import numpy as np
 import pytest
 
 from r15_dance_forge.pose import (
+    LEFT_ELBOW,
+    LEFT_HIP,
+    LEFT_SHOULDER,
+    LEFT_WRIST,
     NUM_MEDIAPIPE_LANDMARKS,
+    RIGHT_ELBOW,
+    RIGHT_HIP,
+    RIGHT_SHOULDER,
+    RIGHT_WRIST,
     PoseTrackingError,
+    filter_pose_outliers,
     interpolate_missing_frames,
     mediapipe_to_roblox_coords,
 )
@@ -71,3 +80,37 @@ def test_interpolate_missing_frames_fails_on_low_visibility() -> None:
 
     with pytest.raises(PoseTrackingError, match="visibility"):
         interpolate_missing_frames(lm, vis, mask, min_visibility=0.35)
+
+
+def test_filter_pose_outliers_removes_neighbor_arm_spike_and_dancer_swap() -> None:
+    n_frames = 30
+    world = np.zeros((n_frames, NUM_MEDIAPIPE_LANDMARKS, 3), dtype=np.float64)
+    img = np.zeros((n_frames, NUM_MEDIAPIPE_LANDMARKS, 3), dtype=np.float64)
+    vis = np.full((n_frames, NUM_MEDIAPIPE_LANDMARKS), 0.95, dtype=np.float64)
+    mask = np.ones((n_frames,), dtype=bool)
+
+    # Neutral standing dancer in pixel space (torso = 150 px, shoulder width = 100 px)
+    img[:, LEFT_HIP, :2] = [-230.0, -500.0]
+    img[:, RIGHT_HIP, :2] = [-170.0, -500.0]
+    img[:, LEFT_SHOULDER, :2] = [-250.0, -350.0]
+    img[:, RIGHT_SHOULDER, :2] = [-150.0, -350.0]
+    img[:, LEFT_ELBOW, :2] = [-260.0, -430.0]
+    img[:, LEFT_WRIST, :2] = [-260.0, -510.0]
+    img[:, RIGHT_ELBOW, :2] = [-140.0, -430.0]
+    img[:, RIGHT_WRIST, :2] = [-140.0, -510.0]
+    world[:, RIGHT_WRIST] = [0.20, -0.04, 0.0]
+
+    # Inject a 2-frame whole-body jump to another dancer 400 px away
+    img[10:12, :, 0] -= 400.0
+    # Inject a 1-frame neighbor wrist snap stretching right forearm 3.5x normal
+    img[20, RIGHT_WRIST, :2] = [-520.0, -430.0]
+    world[20, RIGHT_WRIST] = [1.40, 0.20, 0.0]
+
+    c_world, c_img, _c_vis, c_mask = filter_pose_outliers(world, img, vis, mask)
+    assert c_img is not None
+    # Whole-body jump frames rejected from valid mask
+    assert not c_mask[10] and not c_mask[11]
+    assert c_mask[9] and c_mask[12]
+    # Spiked right wrist interpolated back near neighbor frames
+    assert np.allclose(c_img[20, RIGHT_WRIST, :2], [-140.0, -510.0], atol=1e-3)
+    assert np.allclose(c_world[20, RIGHT_WRIST], [0.20, -0.04, 0.0], atol=1e-3)

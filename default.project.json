@@ -1,0 +1,41 @@
+{
+  "name": "DanceForgeTemplate",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$ignoreUnknownInstances": true
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$ignoreUnknownInstances": true
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "$ignoreUnknownInstances": true,
+      "DanceForgeEmotes": {
+        "$path": "template/src/shared/Emotes"
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$ignoreUnknownInstances": true,
+      "DanceForgeStageServer": {
+        "$path": "template/src/server/StageBootstrap.server.luau"
+      }
+    },
+    "StarterGui": {
+      "$className": "StarterGui",
+      "$ignoreUnknownInstances": true,
+      "DanceForgeStageGui": {
+        "$className": "ScreenGui",
+        "$properties": {
+          "ResetOnSpawn": false
+        },
+        "StageHUD": {
+          "$path": "template/src/client/StageHUD.client.luau"
+        }
+      }
+    }
+  }
+}

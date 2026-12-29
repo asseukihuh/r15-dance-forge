@@ -4,9 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from r15_dance_forge.luau_export import generate_luau_script, write_luau_script
+import numpy as np
+
+from r15_dance_forge.luau_export import (
+    generate_luau_script,
+    generate_rojo_emote_module,
+    write_luau_script,
+)
 from r15_dance_forge.pose import PoseSequence
-from r15_dance_forge.retarget import R15_JOINT_NAMES, retarget_pose_to_r15
+from r15_dance_forge.retarget import R15_JOINT_NAMES, RetargetedAnimation, retarget_pose_to_r15
 
 
 def test_generate_luau_script_with_preview(dance_pose_sequence: PoseSequence) -> None:
@@ -61,3 +67,36 @@ def test_write_luau_script_creates_file(
     assert out_file.is_file()
     content = out_file.read_text(encoding="utf-8")
     assert "ChangeHistoryService:SetWaypoint" in content
+
+
+def test_rojo_module_30fps_max_duration_fits_roblox_source_limit() -> None:
+    """Max-duration 9.6s @ 30 FPS 15-joint Rojo module must stay under Roblox's 200KB limit."""
+    n_frames = 289
+    timestamps = np.linspace(0.0, 9.6, n_frames, dtype=np.float64)
+    phase = np.linspace(0.0, 4.0 * np.pi, n_frames, dtype=np.float64)
+
+    local_quats: dict[str, np.ndarray] = {}
+    for idx, joint in enumerate(R15_JOINT_NAMES):
+        ang = 0.35 * np.sin(phase + idx * 0.41) + 0.1234
+        ax = np.full(n_frames, 0.3714)
+        ay = np.full(n_frames, -0.5571)
+        az = np.full(n_frames, 0.7428)
+        s = np.sin(0.5 * ang)
+        c = np.cos(0.5 * ang)
+        local_quats[joint] = np.column_stack([ax * s, ay * s, az * s, c])
+
+    anim = RetargetedAnimation(
+        fps=30.0,
+        timestamps=timestamps,
+        local_quats=local_quats,
+        hip_bounce_y=0.18 * np.sin(phase + 0.25),
+        hip_offset_x=0.32 * np.cos(phase + 0.13),
+        hip_offset_z=0.07 * np.sin(2.0 * phase + 0.51),
+    )
+
+    mod_src = generate_rojo_emote_module(anim, emote_name="MaxLengthDance")
+    size_bytes = len(mod_src.encode("utf-8"))
+    assert size_bytes < 195_000, f"Rojo module too large for Roblox Script.Source: {size_bytes}B"
+    assert "unpackFrames" in mod_src
+    for joint in R15_JOINT_NAMES:
+        assert f"{joint} =" in mod_src

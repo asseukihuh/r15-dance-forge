@@ -7,7 +7,9 @@ from typing import Literal
 
 import numpy as np
 
+from r15_dance_forge.pose import PoseSequence
 from r15_dance_forge.retarget import RetargetedAnimation
+from r15_dance_forge.verifier import FidelityReport, verify_video_alignment
 
 StatusLevel = Literal["PASS", "WARN", "FAIL"]
 
@@ -47,6 +49,7 @@ class ValidationReport:
     max_angular_jump_deg: float
     worst_jump_joint: str
     loop_seam_deg: float
+    fidelity: FidelityReport | None = None
 
 
 def quat_angle_degrees(q_a: np.ndarray, q_b: np.ndarray) -> np.ndarray:
@@ -69,6 +72,7 @@ def validate_animation(
     *,
     current_smooth: int = 7,
     current_loop_blend: float = 0.6,
+    pose_seq: PoseSequence | None = None,
 ) -> ValidationReport:
     """Validate a solved R15 animation against Roblox Marketplace Emote guidelines."""
     checks: list[ValidationCheck] = []
@@ -98,19 +102,30 @@ def validate_animation(
         )
     )
 
-    # 2. Max root offset (studs)
-    max_root_offset = float(np.max(np.abs(anim.hip_bounce_y))) if len(anim.hip_bounce_y) else 0.0
+    # 2. Max root offset (studs) across 3D hip translation (X, Y, Z)
+    hip_x = (
+        anim.hip_offset_x
+        if anim.hip_offset_x is not None
+        else np.zeros_like(anim.hip_bounce_y)
+    )
+    hip_z = (
+        anim.hip_offset_z
+        if anim.hip_offset_z is not None
+        else np.zeros_like(anim.hip_bounce_y)
+    )
+    root_mag = np.sqrt(hip_x**2 + anim.hip_bounce_y**2 + hip_z**2)
+    max_root_offset = float(np.max(root_mag)) if len(root_mag) else 0.0
     if max_root_offset > MAX_ROOT_OFFSET_FAIL_STUDS:
         root_status: StatusLevel = "FAIL"
         root_detail = "Excessive root translation risks Marketplace bounds rejection."
         suggestions.append("Keep camera steady and full feet visible to reduce root drift.")
     elif max_root_offset > MAX_ROOT_OFFSET_PASS_STUDS:
         root_status = "WARN"
-        root_detail = "Noticeable vertical hip travel; inspect feet grounding in Studio."
-        suggestions.append("Preview in Studio to ensure feet stay grounded during peak bounce.")
+        root_detail = "Noticeable hip travel; inspect feet grounding in Studio."
+        suggestions.append("Preview in Studio to ensure feet stay grounded during peak sway.")
     else:
         root_status = "PASS"
-        root_detail = "Root stays tightly grounded with zero horizontal drift."
+        root_detail = "Root stays tightly grounded within Marketplace bounds."
 
     checks.append(
         ValidationCheck(
@@ -205,6 +220,21 @@ def validate_animation(
         )
     )
 
+    fidelity: FidelityReport | None = None
+    if pose_seq is not None:
+        fidelity = verify_video_alignment(pose_seq, anim, loop_blend_sec=current_loop_blend)
+        for item in fidelity.checks:
+            checks.append(
+                ValidationCheck(
+                    name=item.name,
+                    status=item.status,
+                    measured=item.measured,
+                    threshold=item.threshold,
+                    detail=item.detail,
+                )
+            )
+        suggestions.extend(fidelity.suggestions)
+
     statuses = {c.status for c in checks}
     if "FAIL" in statuses:
         overall: StatusLevel = "FAIL"
@@ -222,4 +252,5 @@ def validate_animation(
         max_angular_jump_deg=max_jump_deg,
         worst_jump_joint=worst_joint,
         loop_seam_deg=loop_seam_deg,
+        fidelity=fidelity,
     )

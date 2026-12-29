@@ -7,6 +7,8 @@ output/*
 !input/.gitkeep
 !output/.gitkeep
 !docs/.gitkeep
+template/src/shared/Emotes/*.luau
+!template/src/shared/Emotes/DemoWave.luau
 
 # Python environments & caches
 .venv/

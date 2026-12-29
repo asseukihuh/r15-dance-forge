@@ -12,8 +12,11 @@ from r15_dance_forge.pose import (
     LEFT_FOOT_INDEX,
     LEFT_HEEL,
     LEFT_HIP,
+    LEFT_INDEX,
     LEFT_KNEE,
+    LEFT_PINKY,
     LEFT_SHOULDER,
+    LEFT_THUMB,
     LEFT_WRIST,
     NOSE,
     NUM_MEDIAPIPE_LANDMARKS,
@@ -23,8 +26,11 @@ from r15_dance_forge.pose import (
     RIGHT_FOOT_INDEX,
     RIGHT_HEEL,
     RIGHT_HIP,
+    RIGHT_INDEX,
     RIGHT_KNEE,
+    RIGHT_PINKY,
     RIGHT_SHOULDER,
+    RIGHT_THUMB,
     RIGHT_WRIST,
     PoseSequence,
 )
@@ -44,6 +50,12 @@ def make_neutral_skeleton_rbx() -> np.ndarray:
     pts[RIGHT_ELBOW] = [0.18, 0.22, 0.0]
     pts[LEFT_WRIST] = [-0.18, -0.04, 0.0]
     pts[RIGHT_WRIST] = [0.18, -0.04, 0.0]
+    pts[LEFT_INDEX] = [-0.18, -0.13, -0.02]
+    pts[LEFT_PINKY] = [-0.18, -0.13, 0.02]
+    pts[LEFT_THUMB] = [-0.18, -0.09, -0.04]
+    pts[RIGHT_INDEX] = [0.18, -0.13, -0.02]
+    pts[RIGHT_PINKY] = [0.18, -0.13, 0.02]
+    pts[RIGHT_THUMB] = [0.18, -0.09, -0.04]
 
     pts[LEFT_HIP] = [-0.12, 0.0, 0.0]
     pts[RIGHT_HIP] = [0.12, 0.0, 0.0]
@@ -99,13 +111,21 @@ def build_dance_pose_sequence(
         )
         r_wr_dir /= np.linalg.norm(r_wr_dir)
         seq[i, RIGHT_WRIST] = seq[i, RIGHT_ELBOW] + 0.26 * r_wr_dir
+        seq[i, RIGHT_INDEX] = seq[i, RIGHT_WRIST] + 0.09 * r_wr_dir + np.array([0.0, 0.0, -0.02])
+        seq[i, RIGHT_PINKY] = seq[i, RIGHT_WRIST] + 0.09 * r_wr_dir + np.array([0.0, 0.0, 0.02])
+        seq[i, RIGHT_THUMB] = seq[i, RIGHT_WRIST] + 0.05 * r_wr_dir + np.array([0.0, 0.0, -0.04])
 
         # Left arm counter-motion
         l_sh = seq[i, LEFT_SHOULDER]
         l_el_dir = np.array([-0.4 * np.sin(arm_angle), -np.cos(0.5 * arm_angle), -0.3])
         l_el_dir /= np.linalg.norm(l_el_dir)
         seq[i, LEFT_ELBOW] = l_sh + 0.28 * l_el_dir
-        seq[i, LEFT_WRIST] = seq[i, LEFT_ELBOW] + np.array([0.05, -0.18, -0.18])
+        l_fore = np.array([0.05, -0.18, -0.18])
+        seq[i, LEFT_WRIST] = seq[i, LEFT_ELBOW] + l_fore
+        l_fore_u = l_fore / np.linalg.norm(l_fore)
+        seq[i, LEFT_INDEX] = seq[i, LEFT_WRIST] + 0.09 * l_fore_u + np.array([0.0, 0.0, -0.02])
+        seq[i, LEFT_PINKY] = seq[i, LEFT_WRIST] + 0.09 * l_fore_u + np.array([0.0, 0.0, 0.02])
+        seq[i, LEFT_THUMB] = seq[i, LEFT_WRIST] + 0.05 * l_fore_u + np.array([0.0, 0.0, -0.04])
 
         # Slight knee bend matching bounce
         knee_z = -0.06 * (1.0 - np.sin(2.0 * np.pi * 1.1 * ti))
